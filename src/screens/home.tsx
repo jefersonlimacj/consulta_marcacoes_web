@@ -4,6 +4,7 @@ import { useEditMarcacao, useMarcacoes } from "../hook/useMarcacoes";
 import { LinhaMarcacao } from "../components/linhaMarcacao";
 import { CircleCheck, CircleX, Loader2 } from "lucide-react";
 import styled from "styled-components";
+import { exportarPlanilhaFunc } from "../hook/exportarPlanilha";
 function Home() {
   return (
     <>
@@ -13,6 +14,41 @@ function Home() {
 }
 
 export default Home;
+
+// interface Marcacao {
+//   id: string;
+//   paciente: {
+//     cpf: string;
+//     dataNascimento: string;
+//     id: string;
+//     nome: string;
+//     nSus: string;
+//     telefone: string;
+//     telefoneS: string;
+//   };
+//   lider: {
+//     id: string;
+//     nome: string;
+//     telefone: string;
+//   };
+//   especialidade: {
+//     id: string;
+//     nome: string;
+//   };
+//   tipoExame: string;
+//   status: string;
+//   presenca: boolean;
+//   criadoEm: string;
+//   dataAtendimento: string;
+//   medico?: {
+//     id: string;
+//     nome: string;
+//     crm: string;
+//   };
+//   retorno?: boolean;
+//   dataMarcada?: string;
+//   observacoes?: string;
+// }
 
 function HomeConteudo() {
   const { marcacoes, loading, refetch } = useMarcacoes();
@@ -27,6 +63,38 @@ function HomeConteudo() {
   const [buscaEspecialidade, setBuscaEspecialidade] = useState<string>("");
 
   const listaMarcacoes = marcacoes.filter((e) => e.status === "AGUARDANDO");
+
+  console.log(listaMarcacoes);
+
+  const preparacaoDadosExcel = (Marcacoes: any) => {
+    return Marcacoes.map((marcacao: any) => ({
+      Atendimento: formatarData(marcacao.dataAtendimento),
+      Paciente: marcacao.paciente.nome,
+      "Nº SUS": marcacao.paciente.nSus,
+      CPF: marcacao.paciente.cpf,
+      "Data Nasc.": formatarData(marcacao.paciente.dataNascimento),
+      Especialidade: marcacao.especialidade.nome,
+      "Tipo de Exame": marcacao.tipoExame,
+      Telefone: marcacao.paciente.telefone,
+      "Telefone Secundário": marcacao.paciente.telefoneS,
+      Lideranca: marcacao.lider.nome,
+      "Data Atendimento": formatarData(marcacao.dataAtendimento),
+      Status: marcacao.status,
+      retorno: marcacao.retorno ? "Sim" : "Não",
+      "Data Marcada": marcacao.retorno
+        ? formatarData(marcacao.dataMarcada)
+        : "-",
+      Medico: marcacao.retorno ? marcacao.medico.nome : "-",
+      CRM: marcacao.retorno ? marcacao.medico.crm : "-",
+      Observacoes: marcacao.observacoes || "",
+    }));
+  };
+
+  const exportarPlanilha = async () => {
+    const dadosExcel = preparacaoDadosExcel(listaMarcacoes);
+
+    await exportarPlanilhaFunc(dadosExcel, "marcacoes_pendentes", "xlsx");
+  };
 
   const editarMarcacao = async (idLinha: string) => {
     setLoadingId(idLinha);
@@ -98,6 +166,7 @@ function HomeConteudo() {
           flexDirection: "row",
           justifyContent: "space-between",
           alignItems: "center",
+          gap: 10,
         }}
       >
         <TextoEntrada
@@ -114,6 +183,21 @@ function HomeConteudo() {
           type="text"
           value={buscaEspecialidade}
         />
+        <div
+          style={{
+            width: "10%",
+            padding: 5,
+            backgroundColor: "#00852890",
+            borderRadius: 14,
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "center",
+            cursor: "pointer",
+          }}
+          onClick={() => exportarPlanilha()}
+        >
+          Exportar
+        </div>
         <div
           style={{
             width: "10%",
@@ -251,14 +335,24 @@ function HomeConteudo() {
       <div
         style={{
           width: "100%",
-          height: 500,
+          height: "auto",
           overflowY: "auto",
           scrollbarWidth: "none",
           paddingBottom: 10,
         }}
       >
         {loading ? (
-          <div style={{width:"100%", height:500, display:"flex", flexDirection:"column", justifyContent:"center", alignItems:"center", gap:10}}>
+          <div
+            style={{
+              width: "100%",
+              height: 500,
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "center",
+              alignItems: "center",
+              gap: 10,
+            }}
+          >
             <Loader2 className="animate-spin" size={50} color="#0099BB" />
             <p>Carregando</p>
           </div>

@@ -21,6 +21,7 @@ const GET_MARCACOES = gql`
       dataAtendimento
       dataMarcada
       lider {
+        id
         nome
         telefone
       }
@@ -53,6 +54,7 @@ interface Especialidade {
 }
 
 interface Lider {
+  id: string;
   nome: string;
   telefone: string | null;
 }

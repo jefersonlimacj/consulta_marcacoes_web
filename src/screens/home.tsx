@@ -15,40 +15,6 @@ function Home() {
 
 export default Home;
 
-// interface Marcacao {
-//   id: string;
-//   paciente: {
-//     cpf: string;
-//     dataNascimento: string;
-//     id: string;
-//     nome: string;
-//     nSus: string;
-//     telefone: string;
-//     telefoneS: string;
-//   };
-//   lider: {
-//     id: string;
-//     nome: string;
-//     telefone: string;
-//   };
-//   especialidade: {
-//     id: string;
-//     nome: string;
-//   };
-//   tipoExame: string;
-//   status: string;
-//   presenca: boolean;
-//   criadoEm: string;
-//   dataAtendimento: string;
-//   medico?: {
-//     id: string;
-//     nome: string;
-//     crm: string;
-//   };
-//   retorno?: boolean;
-//   dataMarcada?: string;
-//   observacoes?: string;
-// }
 
 function HomeConteudo() {
   const { marcacoes, loading, refetch } = useMarcacoes();
@@ -60,9 +26,61 @@ function HomeConteudo() {
   const [marcacaoSelecionada, setMarcacaoSelecionada] = useState<any>({});
 
   const [buscaPaciente, setBuscaPaciente] = useState<string>("");
-  const [buscaEspecialidade, setBuscaEspecialidade] = useState<string>("");
 
-  const listaMarcacoes = marcacoes.filter((e) => e.status === "AGUARDANDO");
+  const [especialidadeId, setEspecialidadeId] = useState("");
+
+  const [liderId, setLiderId] = useState("");
+
+  const listaMarcacoes = (marcacoes ?? []).filter(
+    (marcacao) => marcacao.status === "AGUARDANDO",
+  );
+
+  const especialidadesPorId = new Map<string, string>();
+
+  for (const { especialidade } of listaMarcacoes) {
+    if (especialidade?.id != null && especialidade.nome) {
+      especialidadesPorId.set(String(especialidade.id), especialidade.nome);
+    }
+  }
+
+  const opcoesEspecialidade = Array.from(especialidadesPorId.entries()).sort(
+    ([, nomeA], [, nomeB]) => nomeA.localeCompare(nomeB, "pt-BR"),
+  );
+
+  const lideresPorId = new Map<string, string>();
+
+  for (const { lider } of listaMarcacoes) {
+    if (lider?.id != null && lider.nome) {
+      lideresPorId.set(String(lider.id), lider.nome);
+    }
+  }
+
+  const opcoesLideranca = Array.from(lideresPorId.entries()).sort(
+    ([, nomeA], [, nomeB]) => nomeA.localeCompare(nomeB, "pt-BR"),
+  );
+
+  const nomeBuscado = normalizarTexto(buscaPaciente.trim());
+
+  const listaFiltrada = listaMarcacoes
+    .filter((marcacao) => {
+      const porPaciente = normalizarTexto(
+        marcacao.paciente?.nome ?? "",
+      ).includes(nomeBuscado);
+
+      const porEspecialidade =
+        especialidadeId === "" ||
+        String(marcacao.especialidade?.id) === especialidadeId;
+
+      const porLideranca =
+        liderId === "" || String(marcacao.lider?.id) === liderId;
+
+      return porPaciente && porEspecialidade && porLideranca;
+    })
+    .sort(
+      (a, b) =>
+        new Date(a.dataAtendimento).getTime() -
+        new Date(b.dataAtendimento).getTime(),
+    );
 
   console.log(listaMarcacoes);
 
@@ -91,7 +109,7 @@ function HomeConteudo() {
   };
 
   const exportarPlanilha = async () => {
-    const dadosExcel = preparacaoDadosExcel(listaMarcacoes);
+    const dadosExcel = preparacaoDadosExcel(listaFiltrada);
 
     await exportarPlanilhaFunc(dadosExcel, "marcacoes_pendentes", "xlsx");
   };
@@ -161,7 +179,7 @@ function HomeConteudo() {
 
       <div
         style={{
-          width: "90%",
+          width: "100%",
           display: "flex",
           flexDirection: "row",
           justifyContent: "space-between",
@@ -176,13 +194,62 @@ function HomeConteudo() {
           type="text"
           value={buscaPaciente}
         />
-        <TextoEntrada
+        <select
+          aria-label="Filtrar por liderança"
+          value={liderId}
+          onChange={(e) => setLiderId(e.target.value)}
+          style={{
+            width: "23%",
+            minWidth: 0,
+            height: 40,
+            padding: "0 12px",
+            border: "none",
+            borderRadius: 22,
+            backgroundColor: "#DFDFDF",
+            color: "#222",
+            font: "inherit",
+            cursor: "pointer",
+          }}
+        >
+          <option value="">Todas as lideranças</option>
+
+          {opcoesLideranca.map(([id, nome]) => (
+            <option key={id} value={id}>
+              {nome}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Filtrar por especialidade"
+          value={especialidadeId}
+          onChange={(e) => setEspecialidadeId(e.target.value)}
+          style={{
+            width: "40%",
+            height: 40,
+            padding: "0 12px",
+            border: "none",
+            borderRadius: 22,
+            backgroundColor: "#DFDFDF",
+            color: "#222",
+            font: "inherit",
+            cursor: "pointer",
+          }}
+        >
+          <option value="">Todas as especialidades</option>
+
+          {opcoesEspecialidade.map(([id, nome]) => (
+            <option key={id} value={id}>
+              {nome}
+            </option>
+          ))}
+        </select>
+        {/* <TextoEntrada
           placeholder="Pesquise pela Especialidade"
           largura="40%"
           onChange={(e) => setBuscaEspecialidade(e.target.value)}
           type="text"
           value={buscaEspecialidade}
-        />
+        /> */}
         <div
           style={{
             width: "10%",
@@ -223,7 +290,7 @@ function HomeConteudo() {
           justifyContent: "space-between",
           alignItems: "center",
           backgroundColor: "#0099BB",
-          marginBottom: 10,
+          
           borderRadius: 5,
           borderLeft: "3px solid #0099BB",
         }}
@@ -338,14 +405,14 @@ function HomeConteudo() {
           height: "auto",
           overflowY: "auto",
           scrollbarWidth: "none",
-          paddingBottom: 10,
+          paddingBottom: 5,
         }}
       >
         {loading ? (
           <div
             style={{
               width: "100%",
-              height: 500,
+              height: "auto",
               display: "flex",
               flexDirection: "column",
               justifyContent: "center",
@@ -357,19 +424,7 @@ function HomeConteudo() {
             <p>Carregando</p>
           </div>
         ) : (
-          (
-            listaMarcacoes?.filter((p) => {
-              const nome = normalizarTexto(p.paciente.nome);
-              const especialidade = normalizarTexto(p.especialidade.nome);
-
-              const bNome = normalizarTexto(buscaPaciente);
-              const bEspecialidade = normalizarTexto(buscaEspecialidade);
-
-              const porNome = nome.includes(bNome);
-              const porEspecialidade = especialidade.includes(bEspecialidade);
-              return porNome && porEspecialidade;
-            }) || []
-          )
+          listaFiltrada
             .sort((a, b) => {
               // 2. Converte as datas para objetos Date para garantir a comparação correta.
               // É fundamental que a.dataAtendimento e b.dataAtendimento sejam strings
